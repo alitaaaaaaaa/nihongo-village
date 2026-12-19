@@ -3,3 +3,13 @@
 .chapter{display:flex;align-items:center;justify-content:space-between;gap:12px}.chapter small,.chapter strong{display:block}.chapter small,.chapter>span:last-child{font-size:13px;color:#785f59}.chapter strong{margin-top:3px}
 @media(min-width:851px){.quickgrid{grid-template-columns:repeat(4,1fr)}}
 .clue-toggle{margin-top:12px}.context-clue{border-left:3px solid #b98086;padding:4px 12px;background:#f8eddb}.context-clue span,.context-clue small{font-size:14px;font-weight:500;color:#755e54}.context-clue p{margin:4px 0;font-size:18px;color:#493940;line-height:1.55}.context-clue i{font-style:normal;overflow-wrap:anywhere}
+#account{background:#f8ded7;color:#873e50;border:2px solid var(--line);box-shadow:2px 2px #ccbaaa;padding:6px 11px;font-size:15px;font-weight:700;white-space:nowrap}
+#account:hover{background:#f3ccc3}
+#player-name{font-size:20px;overflow-wrap:anywhere}
+.account-stats,.guest-import{padding:12px 15px;margin:15px 0;line-height:1.9;border:2px dashed #cab19a;background:#f9edda}
+.guest-import button{margin-top:8px}
+.actions a{text-decoration:none;display:inline-block}
+#account-note{margin-top:10px}
+@media(max-width:960px){.bar{gap:10px}.bar nav button{padding-inline:7px}}
+@media(max-width:740px){.bar{flex-wrap:wrap;padding-block:9px}.bar nav{order:3;width:100%;display:flex;justify-content:space-between}.bar nav button{flex:1;padding-inline:2px}.brand{flex:1}#account{font-size:14px;padding:6px}.brand strong{letter-spacing:1px}}
+@media(max-width:375px){.brand{gap:4px}.brand canvas{width:27px;height:27px}.brand strong{font-size:16px}.brand small{font-size:8px}.bar{gap:6px}}

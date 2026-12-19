@@ -1,0 +1,4 @@
+/dist/server/
+/.openai/
+/制作工具/mame-test.aiff
+.DS_Store
