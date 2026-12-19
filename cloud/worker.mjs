@@ -7,9 +7,7 @@ function json(data, status = 200) {
   });
 }
 
-async function account(request, db) {
-  const player = request.headers.get('oai-authenticated-user-id');
-  const email = request.headers.get('oai-authenticated-user-email');
+async function account(request, db, player, email) {
   if (!player || !email) return json({ signedIn: false }, request.method === 'GET' ? 200 : 401);
 
   if (request.method === 'GET') {
@@ -52,11 +50,103 @@ async function account(request, db) {
   return json({ revision: revision + 1, updatedAt: now });
 }
 
+const pagesOrigin = 'https://alitaaaaaaaa.github.io';
+const pagesHome = pagesOrigin + '/nihongo-village/';
+const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2,'0')).join('');
+const randomSecret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+async function digest(value) {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
+}
+
+function redirectHome(fragment = '') {
+  return new Response(null, {status:302, headers:{
+    'Location': pagesHome + fragment, 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer'
+  }});
+}
+
+// Return a single-use code to the one registered Pages address. Only the
+// initiating tab holds the matching verifier, which never appears in a URL.
+async function beginLink(request, db, url) {
+  const challenge = url.searchParams.get('challenge');
+  if (!/^[a-f0-9]{64}$/.test(challenge)) return json({error:'challenge'},400);
+  const player = request.headers.get('oai-authenticated-user-id');
+  if (!player || !request.headers.get('oai-authenticated-user-email')) {
+    const login = new URL('/signin-with-chatgpt', url);
+    login.searchParams.set('return_to', url.pathname + url.search);
+    return Response.redirect(login.toString(),302);
+  }
+  const code = randomSecret();
+  const now = Date.now();
+  await db.batch([
+    db.prepare('DELETE FROM pages_sessions WHERE expires_at <= ?').bind(now),
+    db.prepare('INSERT INTO pages_sessions VALUES (?, ?, ?, ?)').bind(await digest(code),player,challenge,now+120000)
+  ]);
+  return redirectHome('#village-code=' + code);
+}
+
+async function pagesRequest(request, db, path) {
+  if (request.method === 'OPTIONS') return new Response(null,{status:204});
+  if (request.method !== 'POST') return json({error:'method'},405);
+  const body = await request.text();
+  if (body.length > 69000) return json({error:'size'},413);
+  let data;
+  try { data = JSON.parse(body); } catch { return json({error:'format'},400); }
+  if (!data || typeof data !== 'object') return json({error:'format'},400);
+  if (path === '/pages/exchange') {
+    if (![data.code,data.verifier].every(value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value))) {
+      return json({error:'code'},400);
+    }
+    const row = await db.prepare(
+      'DELETE FROM pages_sessions WHERE credential_hash = ? AND challenge = ? AND expires_at > ? RETURNING player_id'
+    ).bind(await digest(data.code),await digest(data.verifier),Date.now()).first();
+    if (!row) return json({error:'expired'},401);
+    const token = randomSecret();
+    await db.prepare('INSERT INTO pages_sessions VALUES (?, ?, NULL, ?)')
+      .bind(await digest(token),row.player_id,Date.now()+7*86400000).run();
+    return json({token});
+  }
+  if (!/^[a-f0-9]{64}$/.test(data.token)) return json({signedIn:false},401);
+  const key = await digest(data.token);
+  if (path === '/pages/logout') {
+    await db.prepare('DELETE FROM pages_sessions WHERE credential_hash = ? AND challenge IS NULL').bind(key).run();
+    return json({signedIn:false});
+  }
+  const row = await db.prepare(
+    'SELECT player_id FROM pages_sessions WHERE credential_hash = ? AND challenge IS NULL AND expires_at > ?'
+  ).bind(key,Date.now()).first();
+  if (!row) return json({signedIn:false},401);
+  const player = row.player_id;
+  const save = path === '/pages/save';
+  const options = save ? {method:'PUT',body:JSON.stringify(data.save)} : {method:'GET'};
+  const internal = new Request(new URL('/api/progress',request.url), {
+    ...options, headers:{'Content-Type':'application/json','X-Village-Player':save ? data.player : player}
+  });
+  return account(internal,db,player,'旅人 · ' + (await digest(player)).slice(0,6));
+}
+
+async function pagesBridge(request, db, path) {
+  if (request.headers.get('origin') !== pagesOrigin) return json({error:'origin'},403);
+  let response;
+  try { response = await pagesRequest(request,db,path); }
+  catch { response = json({error:'storage'},503); }
+  response.headers.set('Access-Control-Allow-Origin',pagesOrigin);
+  response.headers.set('Access-Control-Allow-Methods','POST, OPTIONS');
+  response.headers.set('Access-Control-Allow-Headers','Content-Type');
+  response.headers.set('Cache-Control','private, no-store');
+  response.headers.set('Vary','Origin');
+  return response;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/pages/connect') return beginLink(request, env.DB, url);
+    if (url.pathname === '/pages/return') return redirectHome();
+    if (['/pages/exchange','/pages/load','/pages/save','/pages/logout'].includes(url.pathname)) {
+      return pagesBridge(request,env.DB,url.pathname);
+    }
     if (url.pathname === '/api/progress') {
-      try { return await account(request, env.DB); }
+      try { return await account(request, env.DB, request.headers.get('oai-authenticated-user-id'), request.headers.get('oai-authenticated-user-email')); }
       catch { return json({ error: 'storage' }, 503); }
     }
     if (!['GET','HEAD'].includes(request.method)) return new Response(null, { status: 405 });
