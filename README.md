@@ -1,6 +1,6 @@
 # 日语新手村 · Nihongo Village
 
-[在线进入村庄](https://nihongo-mame-village-1130.fancy-pike-4942.chatgpt.site)（私有站点，需使用站点所有者账号登录）
+**[在线试玩《日语新手村》](https://nihongo-mame-village-1130.fancy-pike-4942.chatgpt.site/)** · 游戏已公开，复制链接即可分享。
 
 跟着小猫麦麦逛一座像素小镇，听日语点单、给招牌配音、用词卡拼句子。游戏面向日语零基础的中文学习者，共有 **6 个地点、24 份委托、192 个单词和日常表达**。
 
